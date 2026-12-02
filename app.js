@@ -191,7 +191,7 @@ function renderHeroAvatar(clsKey, stage) {
            alt="${title}"
            class="h-full w-full object-cover object-top transition-all duration-300"
            onerror="this.outerHTML='<div class=\'p-2 text-center\'><div class=\'text-4xl\'>${fallbackIcon}</div><div class=\'mt-1 text-[10px] text-slate-400\'>${safeCls}_${safeStage}.jpeg</div></div>'" />
-      <span class="absolute bottom-1 left-1/2 -translate-x-1/2 rounded-full bg-amber-400/95 px-2 py-0.5 text-[9.5px] font-black tracking-wide text-slate-950 shadow-md">
+      <span class="pointer-events-none absolute bottom-1 left-1/2 w-max -translate-x-1/2 whitespace-nowrap rounded-full bg-amber-400/95 px-2 py-0.5 text-center text-[9.5px] font-black tracking-wide text-slate-950 shadow-md">
         STAGE ${safeStage}
       </span>
     </div>
@@ -271,7 +271,7 @@ function computeDomainStats(tierFilter = state.tierFilter) {
 }
 
 function renderRadarChart(stats, tierFilter = state.tierFilter) {
-  const cx = 140, cy = 105, maxR = 64;
+  const cx = 160, cy = 115, maxR = 76;
   const scale = getRadarScaleConfig(tierFilter);
   const span = Math.max(1, scale.maxVal - scale.minVal);
   const keys = ['Number', 'Algebra', 'Shape', 'Data'];
@@ -293,16 +293,16 @@ function renderRadarChart(stats, tierFilter = state.tierFilter) {
   const activePts = keys.map((k, i) => pt(stats[k].activeGrade, i)).join(' ');
   const fmt = scale.formatVal;
 
-  return `<svg viewBox="0 0 280 210" class="w-full max-w-[260px] overflow-visible">
+  return `<svg viewBox="0 0 320 230" class="h-auto w-full max-w-[320px] overflow-visible">
     ${gridRings}
     <line x1="${cx}" y1="${cy - maxR}" x2="${cx}" y2="${cy + maxR}" stroke="#334155" stroke-width="1"/>
     <line x1="${cx - maxR}" y1="${cy}" x2="${cx + maxR}" y2="${cy}" stroke="#334155" stroke-width="1"/>
     <polygon points="${peakPts}" fill="#f59e0b" fill-opacity="0.22" stroke="#fbbf24" stroke-width="2"/>
     <polygon points="${activePts}" fill="#14b8a6" fill-opacity="0.38" stroke="#2dd4bf" stroke-width="2.2"/>
-    <text x="${cx}" y="22" fill="#e2e8f0" font-size="11" font-weight="800" text-anchor="middle">Number (${fmt(stats.Number.displayActive)})</text>
-    <text x="${cx + maxR + 8}" y="${cy + 4}" fill="#e2e8f0" font-size="11" font-weight="800" text-anchor="start">Alg (${fmt(stats.Algebra.displayActive)})</text>
-    <text x="${cx}" y="198" fill="#e2e8f0" font-size="11" font-weight="800" text-anchor="middle">Shape (${fmt(stats.Shape.displayActive)})</text>
-    <text x="${cx - maxR - 8}" y="${cy + 4}" fill="#e2e8f0" font-size="11" font-weight="800" text-anchor="end">Data (${fmt(stats.Data.displayActive)})</text>
+    <text x="${cx}" y="18" fill="#e2e8f0" font-size="11.5" font-weight="800" text-anchor="middle">Number (${fmt(stats.Number.displayActive)})</text>
+    <text x="${cx + maxR + 8}" y="${cy + 4}" fill="#e2e8f0" font-size="11.5" font-weight="800" text-anchor="start">Alg (${fmt(stats.Algebra.displayActive)})</text>
+    <text x="${cx}" y="218" fill="#e2e8f0" font-size="11.5" font-weight="800" text-anchor="middle">Shape (${fmt(stats.Shape.displayActive)})</text>
+    <text x="${cx - maxR - 8}" y="${cy + 4}" fill="#e2e8f0" font-size="11.5" font-weight="800" text-anchor="end">Data (${fmt(stats.Data.displayActive)})</text>
   </svg>`;
 }
 
@@ -429,6 +429,14 @@ let bossBattle = {
 
 let hintStage = 0;
 
+function getGradeBossLockStatus(gradeNum) {
+  const gradeQuests = IGCSE_QUESTS.filter(q => q.gradeNum === gradeNum);
+  const totalCount = gradeQuests.length;
+  const completedCount = gradeQuests.filter(q => getQuestProgress(q.id).achieved).length;
+  const unlocked = totalCount > 0 && completedCount === totalCount;
+  return { unlocked, completedCount, totalCount };
+}
+
 function renderBossPortrait(boss) {
   const imgSrc = `${GITHUB_AVATAR_BASE}${boss.imgKey}.jpeg`;
   const fallbackSvg = `
@@ -454,6 +462,14 @@ function renderBossPortrait(boss) {
 function startBossRaid(gradeNum) {
   const boss = GRADE_BOSSES[gradeNum];
   if (!boss) return;
+
+  const lockStatus = getGradeBossLockStatus(gradeNum);
+  if (!lockStatus.unlocked) {
+    SoundFX.wrong();
+    showToast(`🔒 Complete all ${lockStatus.totalCount} quests in this grade first (${lockStatus.completedCount}/${lockStatus.totalCount} unlocked)!`);
+    return;
+  }
+
   const pool = IGCSE_QUESTS.filter(q => q.gradeNum === gradeNum);
   if (!pool.length) return;
 
@@ -515,7 +531,10 @@ function updateBossLiveBar() {
   document.getElementById('boss-combo-pill').textContent = sessionStreak >= 3 ? `⚔️ ${sessionStreak} Streak • ${combo.badge}` : `${combo.badge}`;
 
   const pAvatar = document.getElementById('boss-player-avatar');
-  if (pAvatar) pAvatar.innerHTML = renderHeroAvatar(state.heroClass, stage);
+  if (pAvatar) {
+    pAvatar.className = 'h-16 w-12 shrink-0 overflow-hidden rounded-xl bg-slate-900 ring-1 ring-teal-400/40 [&>div>span]:hidden';
+    pAvatar.innerHTML = renderHeroAvatar(state.heroClass, stage);
+  }
   document.getElementById('boss-player-label').textContent = clsCfg.name;
   document.getElementById('boss-player-sub').textContent = `${bossBattle.playerHearts}/2 Hearts • 1 Mistake Max`;
 
@@ -936,29 +955,27 @@ function renderQuests() {
     }).join('');
 
     const boss = GRADE_BOSSES[gNum];
-    const gradeAllQuests = IGCSE_QUESTS.filter(q => q.gradeNum === gNum);
-    const gradeUnlockedCount = gradeAllQuests.filter(q => getQuestProgress(q.id).achieved).length;
-    const bossUnlocked = gradeUnlockedCount >= 3;
+    const lockStatus = getGradeBossLockStatus(gNum);
+    const bossUnlocked = lockStatus.unlocked;
     const bossDefeated = boss && state.bossesDefeated && state.bossesDefeated[boss.id];
 
     const bossBannerHtml = boss ? `
-      <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border ${bossDefeated ? 'border-amber-400/45 bg-gradient-to-r from-amber-500/15 via-slate-900/90 to-emerald-500/10' : 'border-rose-500/30 bg-gradient-to-r from-rose-950/50 via-slate-900/90 to-purple-950/40'} px-4 py-3">
+      <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border ${bossDefeated ? 'border-amber-400/45 bg-gradient-to-r from-amber-500/15 via-slate-900/90 to-emerald-500/10' : bossUnlocked ? 'border-rose-500/35 bg-gradient-to-r from-rose-950/50 via-slate-900/90 to-purple-950/40' : 'border-slate-800 bg-slate-900/75 opacity-85'} px-4 py-3">
         <div class="flex items-center gap-3">
-          <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${bossDefeated ? 'bg-amber-400/20 ring-1 ring-amber-400/50' : 'bg-rose-500/20 ring-1 ring-rose-400/40'} text-xl">${boss.icon}</div>
+          <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${bossDefeated ? 'bg-amber-400/20 ring-1 ring-amber-400/50' : bossUnlocked ? 'bg-rose-500/20 ring-1 ring-rose-400/40' : 'bg-slate-800 ring-1 ring-slate-700'} text-xl">${bossUnlocked ? boss.icon : '🔒'}</div>
           <div>
             <div class="flex flex-wrap items-center gap-2">
               <span class="text-xs font-black text-white">${boss.name}</span>
               <span class="rounded-full bg-slate-800 px-2 py-0.5 text-[10px] font-bold text-slate-300">${boss.arena} • ${boss.hp} HP • 1 Mistake Max</span>
               ${bossDefeated ? '<span class="rounded-full bg-amber-400/20 px-2 py-0.5 text-[10px] font-black text-amber-300 ring-1 ring-amber-400/50">👑 Gold Boss Crest</span>' : ''}
             </div>
-            <p class="mt-0.5 text-[11px] text-slate-400">${boss.desc}</p>
+            <p class="mt-0.5 text-[11px] text-slate-400">${bossUnlocked ? boss.desc : `Complete all ${lockStatus.totalCount} quests in this grade (${lockStatus.completedCount}/${lockStatus.totalCount} done) to unlock this Boss Raid.`}</p>
           </div>
         </div>
         <div class="flex items-center gap-2">
           ${bossUnlocked
             ? `<button onclick="startBossRaid(${gNum})" class="rounded-xl bg-gradient-to-r from-rose-500 to-amber-500 px-3.5 py-2 text-xs font-black text-slate-950 shadow-lg shadow-rose-500/20 transition hover:brightness-110">⚔️ ${bossDefeated ? 'Rematch Boss' : 'Challenge Boss'}</button>`
-            : `<span class="text-[11px] font-bold text-slate-400">${gradeUnlockedCount}/3 Unlocked</span>
-               <button onclick="startBossRaid(${gNum})" class="rounded-xl bg-slate-800 px-3 py-1.5 text-[11px] font-bold text-rose-300 ring-1 ring-rose-500/35 transition hover:bg-rose-500/20">⚔️ Challenge Early</button>`
+            : `<span class="rounded-xl bg-slate-800/90 px-3 py-2 text-[11px] font-extrabold text-slate-400 ring-1 ring-slate-700">🔒 ${lockStatus.completedCount}/${lockStatus.totalCount} Quests Done</span>`
           }
         </div>
       </div>
